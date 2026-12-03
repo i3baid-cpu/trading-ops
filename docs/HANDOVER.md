@@ -1,4 +1,4 @@
-# Handover: state of the trading setup as of 3 November 2026
+# Handover: state of the trading setup as of 3 December 2026
 
 Read this first in every Claude Code session on the VPS. It is the memory of the audit and build work done on
 30 and 31 October 2026 with Claude in the chat. Abdullah talks to you directly now; the rules below are his.
@@ -15,14 +15,16 @@ Read this first in every Claude Code session on the VPS. It is the memory of the
 ## What runs on this VPS (Hetzner, Ubuntu, 4 GB)
 | Container | What | State | How to change |
 |---|---|---|---|
-| freqtrade | MemeSleeveV4 (V3's rules, SOL added), 4h, DOGE PEPE SHIB FLOKI SOL /USDT, Binance spot, stake 25 USDT, max 3 | DRY RUN; V3 ran 2026-10-30 21:26 to 2026-11-03 12:06 UTC with 0 trades; V4 since 2026-11-03 12:06 UTC (log: strategy V4, max_open_trades 3, whitelist 5 pairs, no errors); Telegram alerts on | Strategy, pairs and max_open_trades are in `/root/freqtrade/config.json` (root only; backup before V4: `config.json.bak-20261103-pre-v4`). `sudo ft-swap-strategy` allows only V1/2/3, so V4 was set as root. `user_data/backtest_config.json` is the secrets free mirror (V4, 5 pairs, max 3 since 3 Nov; previous copy `~claude-ops/backtest_config.bak-20261103-pre-v4.json`); to reproduce V3 runs pass `--strategy MemeSleeveV3 --pairs DOGE/USDT PEPE/USDT SHIB/USDT FLOKI/USDT --max-open-trades 2`. |
-| lumibot | TrendFilter: SPY and QQQ, hold while last completed close > SMA200 (1% band), monthly check, fractional shares, $1,000 sleeve inside a $100k paper account, Telegram alerts | PAPER since 2026-10-30 21:54 UTC; rebuilt 2026-11-01 10:43 UTC with the state file fix (d47dd0b), restarts 0, ledger loaded `{'realized': 0.0, 'pos': {}}`, first check 2026-11-02 14:31 UTC: ledger reconciled at 0/0, both above SMA200, bought 0.645 SPY @ 759.36 and 0.705 QQQ @ 695.14 (both filled, no rejects, no `.invalid` file; Abdullah confirmed the Telegram alert arrived, 3 Nov) | config `/root/lumibot/config.json` (root), strategy `/root/lumibot/strategies/trend_filter.py` (repo copy `fixes/alpaca/strategies/trend_filter.py`, in sync since 327a318), ledger `strategies/trend_filter_state.json`; `docker compose up -d --build` as root |
-| trading-dashboard | Streamlit dashboard, 10 tabs (Freqtrade, Alpaca, Stock Check, Robinhood, Risk, Performance, Strategies, Trades, Health, Signals; deployed 2026-11-03 12:24 UTC from 15b3731 (V4 panel, Metals in Stock Check), data, CRT and metals tests passed in the running container, rollback image deploy-dashboard:pre-20261101 is older (8c845bd), so roll back by reverting in the repo instead). The auto-deploy cron is installed and works (rebuilt ada432a at 12:14 UTC on its own), but neither it nor the Dockerfile runs the tests: after a dashboard change, run as root `for t in test_data test_crt test_metals test_daralsabaek; do docker exec -e DASH_MODE=file trading-dashboard python tests/$t.py 2>&1 \| tail -2; done`, reads the dry run sqlite, the Lumibot ledger and config, Yahoo daily data for the Stock Check tab | on 127.0.0.1:8501 and 100.99.81.45:8501 (Tailscale) | `cd /root/trading-ops && git pull --ff-only origin main && docker compose -f deploy/docker-compose.dashboard.yml up -d --build` as root |
-| weekly-audit (cron, Sunday 06:17 UTC) | read only audit by `claude -p`, report to Telegram and `~/trading_fixes/results/weekly/` | first run verified 2026-11-01 06:17 UTC: report `~/trading_fixes/results/weekly/2026-11-01.md` written, Telegram message arrived (Abdullah confirmed) | `/usr/local/sbin/weekly-audit` as root |
+| freqtrade | MemeSleeveV4 (V3's rules, SOL added), 4h, DOGE PEPE SHIB FLOKI SOL /USDT, Binance spot, stake 25 USDT, max 3 | DRY RUN; V3 ran 2026-10-30 21:26 to 2026-11-03 12:06 UTC with 0 trades; V4 since 2026-11-03 12:06 UTC (log: strategy V4, max_open_trades 3, whitelist 5 pairs, no errors); 0 V4 trades and 0 orders to 3 Dec, BTC gate shut on every daily close since 5 Nov (`results/review_2026-12-03.md`); Telegram alerts on | Strategy, pairs and max_open_trades are in `/root/freqtrade/config.json` (root only; backup before V4: `config.json.bak-20261103-pre-v4`). `sudo ft-swap-strategy` allows only V1/2/3, so V4 was set as root. `user_data/backtest_config.json` is the secrets free mirror (V4, 5 pairs, max 3 since 3 Nov; previous copy `~claude-ops/backtest_config.bak-20261103-pre-v4.json`); to reproduce V3 runs pass `--strategy MemeSleeveV3 --pairs DOGE/USDT PEPE/USDT SHIB/USDT FLOKI/USDT --max-open-trades 2`. |
+| lumibot | TrendFilter: SPY, QQQ and SPUS (SPUS since 17 Nov), hold while last completed close > SMA200 (1% band), monthly check, fractional shares, $1,500 sleeve inside a $100k paper account, Telegram alerts | PAPER since 2026-10-30 21:54 UTC; rebuilt 2026-11-01 10:43 UTC with the state file fix (d47dd0b), restarts 0, ledger loaded `{'realized': 0.0, 'pos': {}}`, first check 2026-11-02 14:31 UTC: ledger reconciled at 0/0, both above SMA200, bought 0.645 SPY @ 759.36 and 0.705 QQQ @ 695.14 (both filled, no rejects, no `.invalid` file; Abdullah confirmed the Telegram alert arrived, 3 Nov); restarted 2026-11-17 13:14 UTC to load SPUS (reconcile: SPY 0.645, QQQ 0.705, SPUS 0.0); 1 Dec check: SPY held (+0.23% over SMA200), QQQ sold 0.705 @ 660.96 (realized −24.10), SPUS not bought (−1.24%), no rejects; ledger SPY 0.645, QQQ 0, SPUS 0 matches the positions Lumibot read from Alpaca on 2 Dec; next check 4 Jan 2027 | config `/root/lumibot/config.json` (root), strategy `/root/lumibot/strategies/trend_filter.py` (repo copy `fixes/alpaca/strategies/trend_filter.py`, in sync since 327a318), ledger `strategies/trend_filter_state.json`; `docker compose up -d --build` as root |
+| trading-dashboard | Streamlit dashboard, 10 tabs (Freqtrade, Alpaca, Stock Check, Robinhood, Risk, Performance, Strategies, Trades, Health, Signals; deployed 2026-11-03 12:24 UTC from 15b3731 (V4 panel, Metals in Stock Check), data, CRT and metals tests passed in the running container; since 2026-11-17 12:45 UTC the auto deploy runs 4e6c51c (pull request 4), still the latest dashboard code on 3 Dec (107bfeb changed no dashboard file); rollback image deploy-dashboard:pre-20261101 is older (8c845bd), so roll back by reverting in the repo instead). The auto-deploy cron is installed and works (rebuilt ada432a at 12:14 UTC on its own; its log shows two deploy key failures, `Permission denied (publickey)`, last 25 Nov 15:45 UTC, and a fetch worked on 3 Dec), but neither it nor the Dockerfile runs the tests: after a dashboard change, run as root `for t in test_data test_crt test_metals test_daralsabaek; do docker exec -e DASH_MODE=file trading-dashboard python tests/$t.py 2>&1 \| tail -2; done`, reads the dry run sqlite, the Lumibot ledger and config, Yahoo daily data for the Stock Check tab | on 127.0.0.1:8501 and 100.99.81.45:8501 (Tailscale) | `cd /root/trading-ops && git pull --ff-only origin main && docker compose -f deploy/docker-compose.dashboard.yml up -d --build` as root |
+| weekly-audit (cron, Sunday 06:17 UTC) | read only audit by `claude -p`, report to Telegram and `~/trading_fixes/results/weekly/` | first run verified 2026-11-01 06:17 UTC: report `~/trading_fixes/results/weekly/2026-11-01.md` written, Telegram message arrived (Abdullah confirmed); 8, 15 and 22 Nov ran; **29 Nov failed** (Claude's login had expired; the file holds only the error); Claude logged in again for claude-ops on 3 Dec, check the 6 Dec run; reports copied to `results/weekly/` on 3 Dec | `/usr/local/sbin/weekly-audit` as root |
 
 VPS reboot 2026-11-03 12:51:56 UTC (Abdullah): all three containers came back on their own at 12:52:10 UTC
 (restart policy unless-stopped, restarts 0). Freqtrade log: dry run, MemeSleeveV4, max_open_trades 3, 4h, 5 pairs,
 no errors. Lumibot reloaded the ledger intact (SPY 0.645, QQQ 0.705, realized 0.0). Dashboard health 200.
+VPS reboot 2026-11-16 11:40 UTC: freqtrade and lumibot came back, then restarted again at 11:45 UTC (cause not logged,
+open item 10); dry run confirmed at both starts and the ledger reloaded intact (weekly report 22 Nov).
 
 Users: root for config, .env, compose and sudo rules; `claude-ops` for Claude Code (ACLs deny it the secret files;
 sudo allows only `docker restart freqtrade`, `docker logs --tail 200 freqtrade`, `ft-swap-strategy MemeSleeveV1/2/3`).
@@ -98,7 +100,8 @@ Repository: `github.com/i3baid-cpu/trading-ops` (private), cloned at `/root/trad
   hold); max_open_positions 3; paper true. No code change: trend_filter.py adds an unseen symbol to the ledger as zero.
   SPUS is bought at the first monthly check with its close above SMA200 x 1.01 (17 Nov: +0.2%, inside the band).
   Dashboard caveat: the sleeve curve and "vs SPY only" apply $1,500 from the first fill, and the daily value line steps
-  from ~1,000 to ~1,500 on the change day. Status: pending the Alpaca fractionable check and the root apply.
+  from ~1,000 to ~1,500 on the change day. Applied as root on 17 Nov: lumibot restarted 13:14 UTC, reconcile logged SPUS qty 0.0. SPUS was not bought at the
+  1 Dec check (close 1.24% below SMA200), so a fractional SPUS order is still untried.
 
 ## Open items, in order
 1. claude-ops is in the `docker` group (gid 983, found 1 Nov), which is root equivalent. Decision for Abdullah:
@@ -106,21 +109,32 @@ Repository: `github.com/i3baid-cpu/trading-ops` (private), cloned at `/root/trad
    Claude Code needs: `docker ps`, `docker logs --tail 200 lumibot`) or accept it knowingly.
 2. Find what wrote the empty `trend_filter_state.json` (kept as `strategies/trend_filter_state.json.empty-bak`,
    it was already empty at the 06:17 UTC audit on 1 Nov; when it was created is not known). Still unknown.
-3. Drift check: the repo copy of TrendFilter had fallen behind the VPS. Compare the other deployed files with the repo
-   (`/root/lumibot/config_v2.json`, `backtest_v2.py`) and copy the weekly reports into `results/weekly/`.
+3. Drift check: the repo copy of TrendFilter had fallen behind the VPS. `config_v2.json` was synced on 17 Nov (107bfeb)
+   and the weekly reports were copied into `results/weekly/` on 3 Dec (copy each new one after the Sunday run);
+   `backtest_v2.py` is still to compare with the repo.
 4. BOURSA long term read for Abdullah (he is considering buying at 2698 fils for a 1 to 2 year hold): run tab
    3 · Stock Check with Horizon = Long term; the swing read on 29 Oct said DOWNTREND, RSI 29, support 2671.
 5. Nice to have: watchlist mode in tab 3 · Stock Check (his Kuwaiti holdings KFH, BOURSA, WARBABANK, AZNOULA, ALG, BPCC);
    fill times in the Lumibot ledger; cancelled order alerts for Alpaca.
-6. V4 forward test (since 2026-11-03 12:06 UTC): review after 4 weekly reports (first possible about 1 Dec), against
-   the study's numbers in `results/research_v4_sol.md`. Optional root change: add MemeSleeveV4 to the sudo swap rule
+6. V4 forward test (since 2026-11-03 12:06 UTC): **reviewed 3 Dec** (`results/review_2026-12-03.md` section 3): 0 trades,
+   0 orders. The BTC gate was open on 6 of 180 4h candles and no breakout fell in them; the backtest expects 0.37 trades
+   in such a month and had no entry signal in 97% of comparable 30 day stretches on window B. Verdict: on track,
+   unproven; nothing yet to compare with PF 1.64 / 1.38. Review again once V4 has closed trades. Optional root change: add MemeSleeveV4 to the sudo swap rule
    so a later swap does not need root. Rollback to V3 meanwhile: restore `config.json.bak-20261103-pre-v4` as root
    and restart.
 7. On 2 Nov a Claude Code session ran as root, not claude-ops (git had no root identity; files it created in
    `/root/trading-ops` are root owned). Start sessions with `su - claude-ops`, then `cd ~/trading-ops && claude`.
-8. About 3 Dec: compare `results/metals/das_daily.csv` (Dar Al Sabaek, from 17 Nov) with Yahoo gold (GC=F x KWD=X)
-   on matching days: average gap, its spread, and the correlation of daily changes. If the gap is stable, consider correcting the
-   panel's KWD price for it; if it is not, find out why (timing, futures premium, FX source) before using either.
+8. Gold, **compared 3 Dec** (`results/review_2026-12-03.md` section 6): Dar Al Sabaek 24K buy averaged +1.44% over Yahoo
+   on matching days (sd 0.95 points, 22 rows), daily changes correlate 0.98, but the level fell about 1.2 points around
+   26 to 30 Nov: half the dealer's own pricing (its KWD price per USD ounce), half the GC=F futures price (looks like a
+   contract roll). Not steady, so no correction to the panel. Keep logging; Yahoo's hourly KWD=X is not usable.
+9. Weekly audit of 29 Nov failed: Claude's login for the cron had expired. Claude was logged in again for claude-ops on
+   3 Dec; check that the 6 Dec report is written and reaches Telegram.
+10. Why freqtrade and lumibot restarted on 16 Nov 11:45 UTC, 5 minutes after the host reboot, is not logged (22 Nov
+   weekly report, proposal B); Abdullah's record would settle it.
+11. December research cycle: not started; it waits for Abdullah's yes. Preconditions on 3 Dec (`results/review_2026-12-03.md`
+   section 7): image digest on the VPS but not yet recorded in the cycle file; data downloadable to 1 Dec; his candidate
+   slots empty.
 
 * Grid study (14 Nov, Abdullah's decision: he wants to deploy new capital, target $600 a year, and asked whether a grid bot
   can do it): plan `docs/RESEARCH_GRID_PLAN.md` fixed before testing, simulator `scripts/grid_backtest.py` with
@@ -155,8 +169,8 @@ Repository: `github.com/i3baid-cpu/trading-ops` (private), cloned at `/root/trad
   **Waiting for Abdullah:** (a) done: pull request 1 merged on 14 Nov with his approval (`scripts/grid_backtest_v2.py` as a new file,
   tests, one dashboard caption line); (b) done: addendum appended to
   `docs/RESEARCH_CYCLE_2026-12.md` on 14 Nov with his approval (stress failure rule and four clarifications; bar unchanged). **For the VPS agent after
-  approval:** rerun the six grid candidates with version 2 into `results/research_grid_v2.md`; run `recursive-analysis`
-  on V4 (never run so far); the V4 baseline reproduction stays the first step of December.
+  approval:** rerun the six grid candidates with version 2 into `results/research_grid_v2.md`; `recursive-analysis`
+  on V4 done 3 Dec: no signal indicator moves by more than 1% at startup 700 (`results/review_2026-12-03.md` section 4); the V4 baseline reproduction stays the first step of December.
 
 * Dashboard (17 Nov): pull request 2 merged with Abdullah's approval: `dashboard/replay.py` adds a replay of V4's
   rules with a decision log and a ridge panel of distance to the entry trigger to the Freqtrade tab (read only, fixed
