@@ -13,6 +13,7 @@ import crt_data
 import daralsabaek
 import metals
 import replay
+import watchlist
 
 LOG_PATH = os.environ.get("CRT_LOG", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "crt_log.csv"))
 
@@ -69,7 +70,52 @@ def _read_hist(df: pd.DataFrame, market: str, capital: float, risk_pct: float) -
     return replay.read_history(df, market, capital=capital, risk_pct=risk_pct)
 
 
+DEFAULT_WATCHLIST = "KFH, BOURSA, WARBABANK, ALG, BPCC"
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def _wl_read(ticker: str, market: str) -> dict:
+    df, note = crt_data.fetch_yahoo(ticker, market)
+    if df is None:
+        return watchlist.row(ticker, None, "", note)
+    read = crt.stock_read(df, market)
+    done = crt.closed_only(df)
+    range_low = float(done["low"].tail(20).min()) if len(done) >= 20 else None
+    return watchlist.row(ticker, read, done["date"].iloc[-1] if len(done) else "", note, range_low)
+
+
+def _watchlist_panel() -> None:
+    qp = st.query_params
+    with st.expander("Watchlist: compare several stocks", expanded=False):
+        w1, w2, w3 = st.columns([3, 1, 1])
+        with w1:
+            text = st.text_input("Tickers", qp.get("wl", DEFAULT_WATCHLIST), key="wl_text", help=f"Yahoo names, separated by commas; up to {watchlist.MAX_TICKERS}")
+        with w2:
+            wm = st.selectbox("Market", ["KW", "US"], index=1 if qp.get("wm") == "US" else 0, key="wl_market")
+        with w3:
+            st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+            go_ = st.button("Compare", key="wl_go", use_container_width=True)
+        tickers = watchlist.parse_tickers(text)
+        if go_ and tickers:
+            with st.spinner(f"Reading {len(tickers)} stocks from Yahoo"):
+                st.session_state["wl_rows"] = watchlist.rank([_wl_read(t, wm) for t in tickers])
+                st.session_state["wl_key"] = (tuple(tickers), wm)
+            qp["wl"], qp["wm"] = ", ".join(tickers), wm
+        rows = st.session_state.get("wl_rows") if st.session_state.get("wl_key") == (tuple(tickers), wm) else None
+        if not rows:
+            st.caption("Press Compare to run the Stock read on every ticker and rank them. Kuwaiti prices are in fils. After Compare, the list is kept in the page address, so a bookmark reopens it.")
+            return
+        st.markdown(watchlist.table_html(rows), unsafe_allow_html=True)
+        st.markdown("<div class='src' style='margin-top:6px'>Ranked by entry quality under the Stock read rules: buy zone first (best reward to risk first), then the stocks closest to their pullback price, "
+                    "then ranges, then avoid. <b>Buy near</b> is the last close for a buy zone, the pullback level for a wait, and the 20 session low for a range; <b>Gap</b> is how far that is from the last close. "
+                    "Completed daily candles from Yahoo, refreshed at most every 15 minutes. A timing read, not a valuation and not a forecast; a watchlist run is not written to the signal log.</div>", unsafe_allow_html=True)
+        for r in rows:
+            if r["ok"]:
+                st.markdown(f"<div class='rule' style='margin-top:8px'><b>{r['ticker']}</b>: {r['sentence'].replace('Verdict: ', '')}</div>", unsafe_allow_html=True)
+
+
 def render():
+    _watchlist_panel()
     st.markdown("#### CRT stock check <span class='src'>rule based replacement for the crt-ict-trading-analyzer skill; completed candles only; every call is logged</span>", unsafe_allow_html=True)
     c1, c2, c3, c4, c5 = st.columns([1.2, 1, 1, 1, 1])
     with c1:
