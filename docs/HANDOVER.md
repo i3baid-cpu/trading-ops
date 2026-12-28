@@ -202,6 +202,12 @@ Repository: `github.com/i3baid-cpu/trading-ops` (private), cloned at `/root/trad
   gold and silver in KWD per gram. After the auto deploy, run the container tests including `test_replay` and check
   both with real data (a Kuwaiti ticker and Gold).
 
+* Dashboard (28 Dec): pull request 5 merged with Abdullah's approval: a watchlist at the top of the Stock Check tab
+  (`dashboard/watchlist.py`) runs the Stock read on up to 12 tickers and ranks them by entry quality with the price to
+  buy near. Same rules as the single check, not written to the signal log, list kept in the page address. This closes
+  the "watchlist mode" nice to have. After the auto deploy, run `test_watchlist` in the container and check it with
+  real Yahoo data; it was only seen with synthetic prices before merge.
+
 ## How to work with Abdullah
 * He is often on an iPad: give commands he can paste, one block at a time, and say which user runs them.
   `su - claude-ops` swallows any lines pasted after it; send it alone.
